@@ -3,7 +3,7 @@ import { triggerToast } from '../lib/toast';
 import { Plus, Edit2, Trash2, Search, ScanBarcode, Camera, ShoppingCart, Sparkles, Upload, Brain, Check, AlertTriangle, X, ChevronDown, ChevronUp } from 'lucide-react';
 import { getDb } from '../lib/db';
 import { geminiKeyManager } from '../lib/geminiKeyManager';
-import { Medicine, Category } from '../types';
+import { Medicine } from '../types';
 import { Modal } from './Modal';
 import { CameraScanner } from './CameraScanner';
 
@@ -31,13 +31,11 @@ const parseCleanInt = (val: any): number => {
 // Sub-component for the Add/Edit form to isolate state updates
 const MedicineForm = ({ 
   initialData, 
-  categories, 
   onSubmit, 
   onCancel,
   defaultTaxRate
 }: { 
   initialData: any, 
-  categories: Category[], 
   onSubmit: (data: any) => void, 
   onCancel: () => void,
   defaultTaxRate: number
@@ -97,16 +95,7 @@ const MedicineForm = ({
           />
         </div>
 
-        <div>
-          <label style={{ display: 'block', marginBottom: '8px', fontWeight: 700, fontSize: '0.9rem' }}>فئة الدواء</label>
-          <select 
-            className="input" style={{ width: '100%', height: '48px', background: '#f2f4f6', border: 'none' }} required
-            value={localData.category_id} onChange={e => handleChange('category_id', parseInt(e.target.value))}
-          >
-            <option value="">اختر الفئة...</option>
-            {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-        </div>
+
 
         <div>
           <label style={{ display: 'block', marginBottom: '8px', fontWeight: 700, fontSize: '0.9rem' }}>الباركود (Scan)</label>
@@ -321,7 +310,6 @@ const RestockForm = ({ medicines, onSubmit, onCancel, defaultTaxRate }: { medici
 
 export const InventoryModule = ({ initialFilter = "", initialSearch = "", currentUser }: { initialFilter?: string, initialSearch?: string, currentUser?: any }) => {
   const [medicines, setMedicines] = useState<Medicine[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isRestockOpen, setIsRestockOpen] = useState(false);
   const [editingMedicine, setEditingMedicine] = useState<Medicine | null>(null);
@@ -386,15 +374,11 @@ export const InventoryModule = ({ initialFilter = "", initialSearch = "", curren
     await geminiKeyManager.load();
 
     const result = await db.select<Medicine[]>(`
-      SELECT m.*, c.name as category_name 
+      SELECT m.*
       FROM medicines m 
-      LEFT JOIN categories c ON m.category_id = c.id
       ORDER BY m.created_at DESC
     `);
     setMedicines(result);
-    
-    const cats = await db.select<Category[]>("SELECT * FROM categories");
-    setCategories(cats);
 
     // Refresh expanded batch details if one is expanded
     if (expandedMedId) {
@@ -747,9 +731,6 @@ Return JSON in this format:
         throw new Error("تنسيق الاستجابة غير صحيح");
       }
 
-      const generalCat = categories.find(c => c.name.toLowerCase() === 'general' || c.name === 'جيرال');
-      const defaultCatId = generalCat ? generalCat.id : (categories.length > 0 ? categories[0].id : 0);
-      
       const mappedItems = parsed.items.map((item: any, index: number) => {
         const qty = parseCleanInt(item.quantity);
         const purchasePrice = parseCleanNumber(item.purchase_price);
@@ -763,8 +744,7 @@ Return JSON in this format:
           quantity: qty,
           purchase_price: Math.round(finalPurchasePrice),
           total_price: Math.round(totalPrice),
-          expiry_date: item.expiry_date || "",
-          category_id: defaultCatId
+          expiry_date: item.expiry_date || ""
         };
       });
 
@@ -850,8 +830,8 @@ Return JSON in this format:
         } else {
           const sciName = await fetchScientificName(nameVal, "");
           const result = await db.execute(
-            "INSERT INTO medicines (name, category_id, stock, price, expiry_date, purchase_price, min_stock_level, barcode, scientific_name) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
-            [nameVal, item.category_id, quantityVal, sellingPrice, expiryDateVal, purchasePriceVal, 5, barcodeVal, sciName]
+            "INSERT INTO medicines (name, stock, price, expiry_date, purchase_price, min_stock_level, barcode, scientific_name) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+            [nameVal, quantityVal, sellingPrice, expiryDateVal, purchasePriceVal, 5, barcodeVal, sciName]
           );
           
           const newMedId = result.lastInsertId;
@@ -876,8 +856,6 @@ Return JSON in this format:
   };
 
   const addBlankExtractedItem = () => {
-    const generalCat = categories.find(c => c.name.toLowerCase() === 'general' || c.name === 'جيرال');
-    const defaultCatId = generalCat ? generalCat.id : (categories.length > 0 ? categories[0].id : 0);
     setExtractedItems(prev => [
       ...prev,
       {
@@ -887,8 +865,7 @@ Return JSON in this format:
         quantity: 1,
         purchase_price: 0,
         total_price: 0,
-        expiry_date: new Date().toISOString().split('T')[0],
-        category_id: defaultCatId
+        expiry_date: new Date().toISOString().split('T')[0]
       }
     ]);
   };
@@ -1380,8 +1357,8 @@ Return JSON in this format:
 
     if (editingMedicine) {
       await db.execute(
-        "UPDATE medicines SET name = $1, category_id = $2, stock = $3, price = $4, barcode = $5, expiry_date = $6, description = $7, tax_rate = $8, scientific_name = $9, min_stock_level = $10, purchase_price = $11 WHERE id = $12",
-        [formData.name, formData.category_id, formData.stock, formData.price, barcodeVal, formData.expiry_date, formData.description, formData.tax_rate, scientificName, formData.min_stock_level, formData.purchase_price, editingMedicine.id]
+        "UPDATE medicines SET name = $1, stock = $2, price = $3, barcode = $4, expiry_date = $5, description = $6, tax_rate = $7, scientific_name = $8, min_stock_level = $9, purchase_price = $10 WHERE id = $11",
+        [formData.name, formData.stock, formData.price, barcodeVal, formData.expiry_date, formData.description, formData.tax_rate, scientificName, formData.min_stock_level, formData.purchase_price, editingMedicine.id]
       );
 
       // Sync active batches to ensure POS and report modules use the correct, updated prices/costs
@@ -1438,8 +1415,8 @@ Return JSON in this format:
       }
     } else {
       const result = await db.execute(
-        "INSERT INTO medicines (name, category_id, stock, price, barcode, expiry_date, description, tax_rate, scientific_name, min_stock_level, purchase_price) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
-        [formData.name, formData.category_id, formData.stock, formData.price, barcodeVal, formData.expiry_date, formData.description, formData.tax_rate, scientificName, formData.min_stock_level, formData.purchase_price]
+        "INSERT INTO medicines (name, stock, price, barcode, expiry_date, description, tax_rate, scientific_name, min_stock_level, purchase_price) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+        [formData.name, formData.stock, formData.price, barcodeVal, formData.expiry_date, formData.description, formData.tax_rate, scientificName, formData.min_stock_level, formData.purchase_price]
       );
       const medicineId = result.lastInsertId;
       
@@ -1708,7 +1685,6 @@ Return JSON in this format:
             <tr>
               <th style={{ width: '60px' }}></th>
               <th>اسم الدواء</th>
-              <th>الفئة</th>
               <th>الكمية</th>
               <th>السعر</th>
               <th>تاريخ الانتهاء</th>
@@ -1736,7 +1712,6 @@ Return JSON in this format:
                       <div style={{ fontSize: '0.8rem', color: 'var(--primary)', fontWeight: 500 }}>{med.scientific_name}</div>
                       <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{med.barcode ? med.barcode : "none"}</div>
                     </td>
-                    <td>{med.category_name}</td>
                     <td style={{ fontWeight: 600 }}>{med.stock}</td>
                     <td>{med.price.toLocaleString('en-US')} د.ع</td>
                     <td>{med.expiry_date}</td>
@@ -1991,8 +1966,7 @@ Return JSON in this format:
         title={editingMedicine ? "تعديل تفاصيل الدواء" : "إضافة دواء جديد للمخزون"}
       >
         <MedicineForm 
-          initialData={editingMedicine || { name: "", scientific_name: "", category_id: 0, stock: 0, price: 0, purchase_price: 0, min_stock_level: 5, barcode: "", description: "", tax_rate: null }}
-          categories={categories}
+          initialData={editingMedicine || { name: "", scientific_name: "", stock: 0, price: 0, purchase_price: 0, min_stock_level: 5, barcode: "", description: "", tax_rate: null }}
           onSubmit={handleFormSubmit}
           onCancel={() => setIsModalOpen(false)}
           defaultTaxRate={appTaxRate}

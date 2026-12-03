@@ -558,10 +558,12 @@ tbody tr:hover {
 }
 
 .btn-primary:hover {
+  background: linear-gradient(135deg, var(--primary), var(--primary-light));
   filter: brightness(1.08);
   box-shadow: 0 12px 24px -6px rgba(15, 118, 110, 0.45);
   transform: translateY(-1px);
   color: white;
+  border: none;
 }
 
 .btn-icon {

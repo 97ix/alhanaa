@@ -23,10 +23,9 @@ export const ExpiryModule = () => {
       const db = await getDb();
       const result = await db.select<any[]>(`
         SELECT mb.id, mb.medicine_id, mb.quantity, mb.expiry_date, mb.purchase_price, mb.selling_price,
-               m.name as medicine_name, m.scientific_name, c.name as category_name
+               m.name as medicine_name, m.scientific_name
         FROM medicine_batches mb
         INNER JOIN medicines m ON mb.medicine_id = m.id
-        LEFT JOIN categories c ON m.category_id = c.id
         WHERE mb.quantity > 0
         ORDER BY mb.expiry_date ASC
       `);
@@ -207,8 +206,7 @@ export const ExpiryModule = () => {
             <tr style={{ background: 'var(--bg)', borderBottom: '1px solid var(--border-color)' }}>
               <th style={{ padding: '16px', fontSize: '0.85rem', borderBottom: '1px solid var(--border-color)', color: 'var(--text-slate)', fontWeight: 800 }}>اسم الدواء</th>
               <th style={{ padding: '16px', fontSize: '0.85rem', borderBottom: '1px solid var(--border-color)', color: 'var(--text-slate)', fontWeight: 800 }}>الاسم العلمي</th>
-              <th style={{ padding: '16px', fontSize: '0.85rem', borderBottom: '1px solid var(--border-color)', color: 'var(--text-slate)', fontWeight: 800 }}>الفئة</th>
-              <th style={{ padding: '16px', fontSize: '0.85rem', borderBottom: '1px solid var(--border-color)', color: 'var(--text-slate)', fontWeight: 800, textAlign: 'center' }}>الكمية بالوجبة</th>
+              <th style={{ padding: '16px', fontSize: '0.85rem', borderBottom: '1px solid var(--border-color)', color: 'var(--text-slate)', fontWeight: 800 }}>الكمية بالوجبة</th>
               <th style={{ padding: '16px', fontSize: '0.85rem', borderBottom: '1px solid var(--border-color)', color: 'var(--text-slate)', fontWeight: 800, textAlign: 'center' }}>تاريخ انتهاء الصلاحية</th>
               <th style={{ padding: '16px', fontSize: '0.85rem', borderBottom: '1px solid var(--border-color)', color: 'var(--text-slate)', fontWeight: 800, textAlign: 'center' }}>الأيام المتبقية</th>
               <th style={{ padding: '16px', fontSize: '0.85rem', borderBottom: '1px solid var(--border-color)', color: 'var(--text-slate)', fontWeight: 800, textAlign: 'center' }}>الحالة</th>
@@ -220,7 +218,6 @@ export const ExpiryModule = () => {
               <tr key={b.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
                 <td style={{ padding: '16px', fontSize: '0.9rem', fontWeight: 800 }}>{b.medicine_name}</td>
                 <td style={{ padding: '16px', fontSize: '0.85rem', color: 'var(--primary)', fontWeight: 600 }}>{b.scientific_name || '-'}</td>
-                <td style={{ padding: '16px', fontSize: '0.85rem' }}>{b.category_name || '-'}</td>
                 <td style={{ padding: '16px', fontSize: '0.9rem', fontWeight: 700, textAlign: 'center' }}>{b.quantity} قطعة</td>
                 <td style={{ padding: '16px', fontSize: '0.85rem', textAlign: 'center', fontFamily: 'monospace' }}>{b.expiry_date}</td>
                 <td style={{ padding: '16px', textAlign: 'center', fontSize: '0.85rem', fontWeight: 700 }}>
@@ -271,7 +268,7 @@ export const ExpiryModule = () => {
             ))}
             {filteredBatches.length === 0 && (
               <tr>
-                <td colSpan={8} style={{ textAlign: 'center', padding: '60px', color: 'var(--text-slate)' }}>
+                <td colSpan={7} style={{ textAlign: 'center', padding: '60px', color: 'var(--text-slate)' }}>
                   لا توجد وجبات أدوية مطابقة للفلتر المحدد.
                 </td>
               </tr>
